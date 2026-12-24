@@ -1,0 +1,285 @@
+/* style.css */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0f172a;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+#game-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* HUD Atas */
+#hud-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-card {
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 8px 12px;
+  line-height: 1.25;
+}
+
+.hud-title {
+  font-weight: 800;
+  font-size: 14px;
+  color: #facc15;
+}
+
+.hud-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.hud-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.btn-mini {
+  background: rgba(30, 41, 59, 0.88);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.net-pill {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+.net-pill.connected {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.6);
+}
+
+/* Callout boso Semarangan */
+#callout-box {
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 460px);
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+#callout-box.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#callout-box.angry {
+  border-color: rgba(239, 68, 68, 0.85);
+  background: rgba(69, 10, 10, 0.88);
+}
+
+#callout-speaker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fde047;
+}
+
+#callout-box.angry #callout-speaker {
+  color: #fca5a5;
+}
+
+#callout-line {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Kontrol Sentuh Bawah */
+#controls {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.pad-group {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.touch-btn:active,
+.touch-btn.active {
+  transform: scale(0.95);
+  background: rgba(250, 204, 21, 0.28);
+  border-color: #facc15;
+}
+
+.touch-btn.brake {
+  border-color: rgba(239, 68, 68, 0.65);
+}
+
+.touch-btn.horn {
+  border-color: rgba(250, 204, 21, 0.75);
+  color: #fde047;
+}
+
+#speed-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 6px 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+#speed-val {
+  font-size: 22px;
+  font-weight: 900;
+  color: #facc15;
+}
+
+#speed-unit {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+/* Modal Multiplayer */
+#net-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 20;
+}
+
+#net-modal.open {
+  display: grid;
+}
+
+.modal-card {
+  width: min(92vw, 380px);
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #facc15;
+}
+
+.modal-card label {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.modal-card input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.btn-primary,
+.btn-ghost {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+}
+
+.btn-primary {
+  background: #facc15;
+  color: #0f172a;
+}
+
+.btn-ghost {
+  background: #1e293b;
+  color: #e2e8f0;
+}
