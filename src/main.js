@@ -11,7 +11,6 @@ export class TembalangGame {
     this.canvas = canvas;
     this.hud = hud;
 
-    // State pemain
     this.player = {
       distance: 0,
       laneOffset: 0,
@@ -26,7 +25,6 @@ export class TembalangGame {
       shake: 0,
     };
 
-    // Input state (keyboard + touch)
     this.input = {
       left: false,
       right: false,
@@ -34,12 +32,11 @@ export class TembalangGame {
       hornPressed: false,
     };
 
-    // Scene & Renderer (DPR cap ben enteng ing HP)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x1f2937);
-    this.scene.fog = new THREE.FogExp2(0x283244, 0.0085);
+    this.scene.background = new THREE.Color(0x1b2536);
+    this.scene.fog = new THREE.FogExp2(0x1f2b3d, 0.0055);
 
-    this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.3, 420);
+    this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.3, 460);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
@@ -49,14 +46,14 @@ export class TembalangGame {
 
     this._setupLights();
     this._buildRoadMesh();
+    this._buildRoadMarkings();
     this._buildPlayerBulldozer();
 
-    // Traffic & Multiplayer
     this.traffic = new TrafficManager({ count: 28, spanAhead: 260, spanBehind: 45 });
     this.npcMeshes = [];
     this._buildNpcPoolMeshes();
 
-    this.peerMeshes = new Map(); // clientId -> THREE.Group
+    this.peerMeshes = new Map();
     this.net = new MultiplayerClient({
       url: wsUrl,
       room,
@@ -66,7 +63,6 @@ export class TembalangGame {
     });
     if (wsUrl) this.net.connect();
 
-    // Web Audio (klakson sintetis)
     this.audioCtx = null;
 
     this._bindEvents();
@@ -88,24 +84,23 @@ export class TembalangGame {
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 1.05);
+    const hemi = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 1.25);
     this.scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(0xfde68a, 1.15);
+    const dir = new THREE.DirectionalLight(0xfde68a, 1.35);
     dir.position.set(45, 90, 30);
     this.scene.add(dir);
   }
 
   _buildRoadMesh() {
-    // Segmen jalan 3D nganggo elevasi lan belokan Tembalang
     const segments = 320;
     const roadWidth = ROAD_CONFIG.laneCount * ROAD_CONFIG.laneWidth + ROAD_CONFIG.shoulderWidth * 2;
     const positions = [];
     const colors = [];
     const indices = [];
 
-    const cRoad = new THREE.Color(0x27303f);
-    const cShoulder = new THREE.Color(0x475569);
+    const cShoulder = new THREE.Color(0x334155);
+    const cRoad = new THREE.Color(0x1e293b);
 
     for (let i = 0; i <= segments; i++) {
       const dist = (i / segments) * ROAD_CONFIG.totalLength;
@@ -140,42 +135,92 @@ export class TembalangGame {
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.72, // semi-basah ben pantulan lampu alus
+      roughness: 0.72,
       metalness: 0.12,
+      side: THREE.DoubleSide,
     });
 
     this.roadMesh = new THREE.Mesh(geo, mat);
     this.scene.add(this.roadMesh);
   }
 
+  _buildRoadMarkings() {
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      side: THREE.DoubleSide,
+    });
+    const edgeMat = new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0,
+      side: THREE.DoubleSide,
+    });
+
+    const step = 14;
+    const dashGeo = new THREE.PlaneGeometry(0.24, 6.5);
+    dashGeo.rotateX(-Math.PI / 2);
+
+    const edgeGeo = new THREE.PlaneGeometry(0.22, step);
+    edgeGeo.rotateX(-Math.PI / 2);
+
+    const dashCount = Math.floor(ROAD_CONFIG.totalLength / step);
+    const centerInst = new THREE.InstancedMesh(dashGeo, lineMat, dashCount);
+    const leftInst = new THREE.InstancedMesh(edgeGeo, edgeMat, dashCount);
+    const rightInst = new THREE.InstancedMesh(edgeGeo, edgeMat, dashCount);
+
+    const dummy = new THREE.Object3D();
+    const halfW = (ROAD_CONFIG.laneCount * ROAD_CONFIG.laneWidth) * 0.5;
+
+    for (let i = 0; i < dashCount; i++) {
+      const dist = i * step + step * 0.5;
+      const road = sampleRoad(dist);
+      const cosY = Math.cos(road.yaw);
+      const sinY = Math.sin(road.yaw);
+
+      dummy.position.set(road.centerX, road.elevationY + 0.08, dist);
+      dummy.rotation.set(road.pitch, road.yaw, road.bankRoll);
+      dummy.updateMatrix();
+      centerInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(road.centerX - halfW * cosY, road.elevationY + 0.07, dist + halfW * sinY);
+      dummy.updateMatrix();
+      leftInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(road.centerX + halfW * cosY, road.elevationY + 0.07, dist - halfW * sinY);
+      dummy.updateMatrix();
+      rightInst.setMatrixAt(i, dummy.matrix);
+    }
+
+    this.scene.add(centerInst, leftInst, rightInst);
+  }
+
   _buildPlayerBulldozer() {
     const group = new THREE.Group();
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.25 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.25 });
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 });
     const trackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
 
-    // Badan buldoser
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.45, 4.6), bodyMat);
-    hull.position.y = 1.1;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.35, 4.4), bodyMat);
+    hull.position.y = 1.05;
     group.add(hull);
 
-    // Rantai kiri & kanan
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.95, 1.7), cabMat);
+    cab.position.set(0, 2.05, -0.35);
+    group.add(cab);
+
     for (const side of [-1.25, 1.25]) {
       const track = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.95, 4.9), trackMat);
       track.position.set(side, 0.55, 0);
       group.add(track);
     }
 
-    // Blade ngarep ("MACET? MINGGIR!" vibe)
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.1, 0.35), bodyMat);
-    blade.position.set(0, 0.75, 2.55);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(3.15, 1.12, 0.36), bodyMat);
+    blade.position.set(0, 0.78, 2.55);
     group.add(blade);
 
-    // Lampu rem belakang
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     for (const side of [-0.85, 0.85]) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.12), tailMat);
-      lamp.position.set(side, 1.25, -2.33);
+      lamp.position.set(side, 1.25, -2.24);
       group.add(lamp);
     }
 
@@ -184,17 +229,23 @@ export class TembalangGame {
   }
 
   _buildNpcPoolMeshes() {
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.5 });
+
     for (const v of this.traffic.vehicles) {
       const group = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.5, metalness: 0.2 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(v.width, 1.45, v.length), mat);
-      body.position.y = 0.85;
+      const mat = new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.48, metalness: 0.2 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(v.width, 1.25, v.length), mat);
+      body.position.y = 0.82;
       group.add(body);
 
-      // Indikator nesu / lampu jauh ing ndhuwur atap
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(v.width * 0.84, 0.68, v.length * 0.52), glassMat);
+      cabin.position.set(0, 1.65, -0.15);
+      group.add(cabin);
+
       const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-      const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.3), beaconMat);
-      beacon.position.set(0, 1.7, 0);
+      const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.35), beaconMat);
+      beacon.position.set(0, 2.1, 0);
       beacon.visible = false;
       group.add(beacon);
 
@@ -346,7 +397,6 @@ export class TembalangGame {
     const speedMps = (p.speedKmh * 1000) / 3600;
     p.distance = (p.distance + speedMps * dt) % ROAD_CONFIG.totalLength;
 
-    // Update NPC & reaksi boso Semarangan
     const events = this.traffic.update({
       dt,
       player: p,
@@ -374,12 +424,10 @@ export class TembalangGame {
       if (evt.isAngry) this.net.sendShout(evt.line, evt.anger);
     }
 
-    // Sinkronisasi mesh pemain
     const pWorld = roadToWorld(p.distance, p.laneOffset);
     this.playerMesh.position.set(pWorld.x, pWorld.y, pWorld.z);
     this.playerMesh.rotation.set(pWorld.pitch, pWorld.yaw, pWorld.bankRoll);
 
-    // Sinkronisasi mesh NPC
     const renderables = this.traffic.getRenderables();
     for (let i = 0; i < renderables.length; i++) {
       const r = renderables[i];
@@ -391,7 +439,6 @@ export class TembalangGame {
       item.beacon.material.color.setHex(r.isAngry ? 0xef4444 : 0xfbbf24);
     }
 
-    // Multiplayer peers
     this.net.sendState({
       distance: p.distance,
       laneOffset: p.laneOffset,
@@ -401,7 +448,6 @@ export class TembalangGame {
     this.net.pruneStale();
     this._syncPeerMeshes(this.net.getPeers());
 
-    // Chase camera high-angle + shake
     const camBack = 11.5;
     const camHeight = 6.2;
     const shakeX = (Math.random() - 0.5) * p.shake * 0.45;
@@ -418,7 +464,6 @@ export class TembalangGame {
       pWorld.z + Math.cos(pWorld.yaw) * 14
     );
 
-    // Kirim update HUD
     this.hud.onStats?.({
       distance: Math.round(p.distance),
       checkpoint: roadNow.checkpoint.name,
@@ -426,8 +471,3 @@ export class TembalangGame {
       speedKmh: Math.round(p.speedKmh),
       score: Math.round(p.score),
       combo: p.combo,
-      anger: Math.round(p.anger),
-      peersCount: this.net.getPeers().length,
-    });
-  }
-}
