@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="jv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Tembalang Nyisi — Semarang 3D</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <header id="hud-top">
+      <div class="hud-card">
+        <div class="hud-title" id="hud-checkpoint">Simpang Lima • 0 m</div>
+        <div class="hud-sub" id="hud-metrics">Skor 0 • x1 • Tanjakan 0% • Nesu 0%</div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn-mini" id="btn-open-net" type="button">Multiplayer</button>
+        <div class="net-pill" id="net-status">Offline (0 peer)</div>
+      </div>
+    </header>
+
+    <div id="callout-box">
+      <div id="callout-speaker">NPC</div>
+      <div id="callout-line"></div>
+    </div>
+
+    <div id="speed-badge">
+      <div id="speed-val">36</div>
+      <div id="speed-unit">km/j • MACET? MINGGIR!</div>
+    </div>
+
+    <div id="controls">
+      <div class="pad-group">
+        <button class="touch-btn" id="btn-left" type="button">◀ KIRI</button>
+        <button class="touch-btn" id="btn-right" type="button">KANAN ▶</button>
+      </div>
+      <div class="pad-group">
+        <button class="touch-btn brake" id="btn-brake" type="button">REM</button>
+        <button class="touch-btn horn" id="btn-horn" type="button">KLAKSON</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="net-modal" aria-hidden="true">
+    <div class="modal-card">
+      <h3>Server Realtime (WebSocket)</h3>
+      <label for="ws-url">URL WebSocket (wss://...)</label>
+      <input id="ws-url" type="url" placeholder="wss://server-tembalang.onrender.com" />
+
+      <label for="ws-room">Room</label>
+      <input id="ws-room" type="text" value="semarang-tembalang-1" />
+
+      <label for="ws-nick">Nama Pemain</label>
+      <input id="ws-nick" type="text" value="Pembalap H" maxlength="20" />
+
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btn-disconnect" type="button">Putus</button>
+        <button class="btn-ghost" id="btn-close-net" type="button">Tutup</button>
+        <button class="btn-primary" id="btn-connect" type="button">Sambung</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { TembalangGame } from './src/main.js';
+
+    const canvas = document.getElementById('game-canvas');
+    const elCheckpoint = document.getElementById('hud-checkpoint');
+    const elMetrics = document.getElementById('hud-metrics');
+    const elSpeed = document.getElementById('speed-val');
+    const elNetStatus = document.getElementById('net-status');
+
+    const calloutBox = document.getElementById('callout-box');
+    const calloutSpeaker = document.getElementById('callout-speaker');
+    const calloutLine = document.getElementById('callout-line');
+    let calloutTimer = null;
+    let lastPeersCount = 0;
+    let lastNetStatus = 'offline';
+
+    function renderNetPill() {
+      const labelMap = {
+        offline: 'Offline',
+        connecting: 'Nyambung...',
+        connected: 'Online',
+        disconnected: 'Pedhot',
+        error: 'Error WS',
+      };
+      const label = labelMap[lastNetStatus] || lastNetStatus;
+      elNetStatus.textContent = `${label} (${lastPeersCount} peer)`;
+      elNetStatus.classList.toggle('connected', lastNetStatus === 'connected');
+    }
+
+    const game = new TembalangGame({
+      canvas,
+      hud: {
+        onStats(s) {
+          elCheckpoint.textContent = `${s.checkpoint} • ${s.distance} m`;
+          elMetrics.textContent = `Skor ${s.score} • x${s.combo} • Tanjakan ${s.gradePct}% • Nesu ${s.anger}%`;
+          elSpeed.textContent = s.speedKmh;
+          if (s.peersCount !== lastPeersCount) {
+            lastPeersCount = s.peersCount;
+            renderNetPill();
+          }
+        },
+        onNetStatus(status) {
+          lastNetStatus = status;
+          renderNetPill();
+        },
+        onCallout(evt) {
+          calloutSpeaker.textContent = evt.speaker || 'NPC';
+          calloutLine.textContent = evt.line || '';
+          calloutBox.classList.toggle('angry', Boolean(evt.isAngry));
+          calloutBox.classList.add('show');
+          clearTimeout(calloutTimer);
+          calloutTimer = setTimeout(() => {
+            calloutBox.classList.remove('show');
+          }, 2600);
+        },
+      },
+    });
+
+    function bindHoldButton(id, inputKey) {
+      const btn = document.getElementById(id);
+      const down = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
+        game.setTouchInput(inputKey, true);
+      };
+      const up = (e) => {
+        e.preventDefault();
+        btn.classList.remove('active');
+        game.setTouchInput(inputKey, false);
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+    }
+
+    bindHoldButton('btn-left', 'left');
+    bindHoldButton('btn-right', 'right');
+    bindHoldButton('btn-brake', 'brake');
+
+    document.getElementById('btn-horn').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      game.triggerHorn();
+    });
+
+    const modal = document.getElementById('net-modal');
+    const wsUrlInput = document.getElementById('ws-url');
+    const wsRoomInput = document.getElementById('ws-room');
+    const wsNickInput = document.getElementById('ws-nick');
+
+    document.getElementById('btn-open-net').addEventListener('click', () => modal.classList.add('open'));
+    document.getElementById('btn-close-net').addEventListener('click', () => modal.classList.remove('open'));
+
+    document.getElementById('btn-connect').addEventListener('click', () => {
+      game.net.room = wsRoomInput.value.trim() || 'semarang-tembalang-1';
+      game.net.nickname = wsNickInput.value.trim() || 'Pembalap H';
+      game.net.connect(wsUrlInput.value.trim());
+      modal.classList.remove('open');
+    });
+
+    document.getElementById('btn-disconnect').addEventListener('click', () => {
+      game.net.disconnect();
+      modal.classList.remove('open');
+    });
+  </script>
+</body>
+</html>
